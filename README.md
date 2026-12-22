@@ -46,6 +46,24 @@ python -m job_agent.cli discover --sources private/sources.json
 
 See `data/jobs.json` for keys, URLs, roles, matching evidence and flags. `data/dashboard.html` tracks the pipeline. Matching is a transparent keyword heuristic, not a probability of hiring or an authoritative eligibility determination. Sponsorship exclusion phrases are review flags, not an exhaustive eligibility check. Unknown geography, employer-specific restrictions and experience requirements must be assessed manually.
 
+### Official healthcare employer career sites (Phase 3)
+
+Run `python -m job_agent.cli career-catalog` for official portals in the registry. For one site's first listing page, after confirming that employer permits automated public-page reading, run:
+
+```bash
+python -m job_agent.cli career-scan --company "Gainwell Technologies" --confirm-public-access-allowed --preferences examples/preferences.json
+```
+
+The experimental adapter checks robots policies, uses bounded GET requests, refuses redirects, limits detail requests, and extracts JobPosting JSON-LD where available. It stops for access errors and does not bypass authentication, verification or anti-bot blocks. Dynamic pages, page redesigns, closed postings and missing structured details need manual verification. Listing pages are not a comprehensive inventory, and employers have not yet been integration-tested against this local scanner. Maximus is manual only in this version.
+
+You can import public job records verified through company career websites without scraping:
+
+```bash
+python -m job_agent.cli career-import --postings private/public_postings.json --preferences private/preferences.json
+```
+
+The input is a JSON array of records with company (exact catalog name), official job detail URL, title, location, description (paraphrased factual summary), and optional stable ID. The command checks company/host/path, deduplicates and applies candidate preferences. Keep preferences and any candidate-specific results local. When preferences contain `"work_arrangements":["remote","hybrid"]` and `"requires_sponsorship":true`, uncertain location or visa requirements require review, and explicit no-sponsorship restrictions are excluded. Absence of a restriction is not confirmation of sponsorship. This is a conservative heuristic, not a legal or hiring eligibility decision. Posting links are discovery-only; additional portal-specific application adapters are required.
+
 ### Optional AI job-fit review
 
 If desired, use a paid API key with an OpenAI model ID you have access to. This is independent of your ChatGPT subscription. The API is **not required** for matching or the application checker.

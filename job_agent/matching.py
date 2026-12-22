@@ -27,6 +27,26 @@ def match(job, preferences):
     blocked = [k for k in preferences.get("exclusions", []) if contains(job.title + " " + job.description, k)]
     score = min(100, (65 if roles else 0) + min(35, 7 * len(keywords)))
     decision = "review" if blocked or not roles else ("match" if score >= preferences["minimum_score"] else "review")
+    if preferences.get("work_arrangements"):
+        location = job.location.casefold()
+        modes = preferences["work_arrangements"]
+        # A posting with no explicit acceptable arrangement is not eligible for automatic preparation.
+        if not any(contains(location, mode) for mode in modes):
+            blocked.append("work arrangement needs review")
+            decision = "review"
+    if preferences.get("requires_sponsorship"):
+        text = (job.title + " " + job.description).casefold()
+        no_sponsor = ("no sponsorship", "unable to sponsor", "not offer visa sponsorship",
+                      "sponsorship is not available", "sponsorship are not available",
+                      "without the need for employment-based visa sponsorship",
+                      "without visa sponsorship", "cannot sponsor", "will not sponsor",
+                      "us citizenship required", "u.s. citizenship required")
+        if any(p in text for p in no_sponsor):
+            blocked.append("explicit sponsorship or citizenship exclusion")
+            decision = "excluded"
+        else:
+            blocked.append("employer sponsorship unconfirmed")
+            decision = "review"
     return {"score": score, "decision": decision, "roles": roles, "keywords": keywords,
             "flags": blocked, "job": asdict(job), "key": job.key}
 

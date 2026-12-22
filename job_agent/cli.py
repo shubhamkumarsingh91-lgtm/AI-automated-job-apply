@@ -67,6 +67,37 @@ def scan(args):
     print(f"Discovered {len(jobs)} postings; {sum(j['decision']=='match' for j in jobs)} matched; no applications submitted.")
     report(args.dashboard, tracker.list())
 
+def record_career_jobs(args, jobs):
+    prefs = load(args.preferences)
+    tracker = Tracker(Path(args.database))
+    matches = [match(job, prefs) for job in jobs]
+    for result, job in zip(matches,jobs):
+        tracker.add(job, result["score"], result["decision"])
+    destination=Path(args.output)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(json.dumps(matches,indent=2),encoding="utf-8")
+    print(json.dumps({"found":len(jobs),"excluded":sum(x["decision"]=="excluded" for x in matches),
+                      "review":sum(x["decision"]=="review" for x in matches),"submitted":0},indent=2))
+    report(args.dashboard,tracker.list())
+
+def career_catalog(args):
+    from .career_sites import SITES
+    print(json.dumps([{"company":k,"careers_url":v[0],"adapter":"public-html (experimental)" if v[1] else "manual"}
+                      for k,v in SITES.items()],indent=2))
+
+def career_scan(args):
+    from .career_sites import scan_company
+    if not args.confirm_public_access_allowed:
+        raise ValueError("Confirm the employer permits automated public-page reading first")
+    jobs=scan_company(args.company,load(args.preferences),args.limit)
+    if not jobs:
+        print("No matching postings found on the scanned listing page. Dynamic pages and other result pages need manual review.")
+    record_career_jobs(args,jobs)
+
+def career_import(args):
+    from .career_sites import import_postings
+    record_career_jobs(args,import_postings(load(args.postings)))
+
 def find_job(path, key):
     matches = [item for item in load(path) if item["key"] == key]
     if len(matches) != 1:
@@ -76,6 +107,8 @@ def find_job(path, key):
 def prepare(args):
     from .browser import prepare as browser_prepare
     job, row = find_job(args.jobs, args.key)
+    if row.get("decision") == "excluded":
+        raise ValueError("Explicit job eligibility exclusion; cannot prepare this application")
     candidate = Candidate.load(Path(args.profile), require_approval=True)
     candidate.approved_resume()
     tracker = Tracker(Path(args.database))
@@ -160,6 +193,21 @@ def main():
     p.add_argument("--output", default="data/jobs.json")
     p.add_argument("--dashboard", default="data/dashboard.html")
     p.set_defaults(func=scan)
+    p = sub.add_parser("career-catalog",help="List official employer career sites")
+    p.set_defaults(func=career_catalog)
+    p = sub.add_parser("career-scan",help="Read one official public career listing and bounded job details")
+    p.add_argument("--company",required=True)
+    p.add_argument("--limit",type=int,default=10)
+    p.add_argument("--confirm-public-access-allowed",action="store_true")
+    p.set_defaults(func=career_scan)
+    q = sub.add_parser("career-import",help="Import operator-verified job records from official employer sites")
+    q.add_argument("--postings",required=True)
+    q.set_defaults(func=career_import)
+    for c in (p,q):
+        c.add_argument("--preferences",default="examples/preferences.json")
+        c.add_argument("--database",default="data/jobs.sqlite")
+        c.add_argument("--output",default="data/jobs.json")
+        c.add_argument("--dashboard",default="data/dashboard.html")
     p = sub.add_parser("prepare", help="Open one hosted application and correct approved fields only with local approval")
     p.add_argument("--key", required=True)
     p.add_argument("--profile", required=True)
