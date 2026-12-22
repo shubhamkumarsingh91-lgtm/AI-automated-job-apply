@@ -33,6 +33,8 @@ The browser integration requires a normal local desktop/browser. Do not run it i
 2. Replace all fake example details with accurate, explicitly approved data. Only approved answers keyed to the exact question text are permitted. Do not guess employment dates, education, US work authorization, sponsorship, salary, relocation or skill years. Remove unused fields.
 3. Run `python -m job_agent.cli hash-resume private/resume.pdf`. Review the actual original PDF and paste the output into `approved_resume_sha256`. Update `resume_file` if the original filename differs. The upload is refused if the PDF changes. The agent uploads exact original bytes; never edits or generates a PDF.
 4. Keep your profile local. Never add passwords, identity numbers, financial information, or medical data.
+5. Validate the resume checksum with `python -m job_agent.cli profile-check --profile private/profile.json`.
+6. Review and explicitly approve the profile locally: `python -m job_agent.cli profile-approve --profile private/profile.json`. The command requires typing APPROVE. Changing any approved field, screening answer, or resume reference invalidates the approval; preparation will stop until you reapprove. This is a local integrity check, not an identity verification service or a digital signature. Fictional demo fixtures are not approved for live preparation.
 
 ## Discover real jobs (read-only)
 

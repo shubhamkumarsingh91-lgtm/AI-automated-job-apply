@@ -5,7 +5,7 @@ from pathlib import Path
 from .dashboard import dashboard
 from .discovery import discover
 from .matching import Job, match, ai_review
-from .profile import Candidate, digest
+from .profile import Candidate, digest, approval_digest
 from .tracker import Tracker
 from .validation import Field, check_fields
 
@@ -76,7 +76,7 @@ def find_job(path, key):
 def prepare(args):
     from .browser import prepare as browser_prepare
     job, row = find_job(args.jobs, args.key)
-    candidate = Candidate.load(Path(args.profile))
+    candidate = Candidate.load(Path(args.profile), require_approval=True)
     candidate.approved_resume()
     tracker = Tracker(Path(args.database))
     tracker.add(job, row["score"], row["decision"])
@@ -101,6 +101,42 @@ def mark(args):
     tracker.mark_submitted(args.key, args.confirmation)
     report(args.dashboard, tracker.list())
 
+def profile_check(args):
+    path = Path(args.profile)
+    candidate = Candidate.load(path)
+    candidate.approved_resume()
+    obj = load(path)
+    print(json.dumps({"resume_checksum_valid": True,
+                      "profile_approved": obj.get("profile_approval_sha256") == approval_digest(obj),
+                      "factual_fields": len(candidate.fields),
+                      "screening_answers": len(candidate.answers)}, indent=2))
+
+def profile_approve(args):
+    path = Path(args.profile)
+    candidate = Candidate.load(path)
+    candidate.approved_resume()
+    obj = load(path)
+    print("Review the exact information below. This prints your private profile only in your local terminal.")
+    print(json.dumps({"resume_file": obj["resume_file"], "fields": obj["fields"],
+                      "answers": obj["answers"], "review_notes": obj.get("review_notes", [])}, indent=2))
+    if input("Type APPROVE to confirm these facts and permitted screening answers: ").strip() != "APPROVE":
+        print("No approval recorded")
+        return
+    obj["profile_approval_sha256"] = approval_digest(obj)
+    # Exclusive temporary file + replace; avoid exposing the contents in permissions.
+    import os
+    import tempfile
+    fd, name = tempfile.mkstemp(prefix=".profile-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump(obj, out, indent=2)
+            out.write("\n")
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    print("Profile approved. Any changes to autofill facts or resume reference require reapproval.")
+
 def main():
     parser = argparse.ArgumentParser(description="Local job application assistant — no automatic submission")
     sub = parser.add_subparsers(required=True)
@@ -111,6 +147,12 @@ def main():
     p = sub.add_parser("hash-resume", help="Compute PDF SHA-256 for explicit approval")
     p.add_argument("pdf")
     p.set_defaults(func=lambda a: print(digest(Path(a.pdf).read_bytes())))
+    p = sub.add_parser("profile-check", help="Validate the local resume checksum and candidate approval without printing personal data")
+    p.add_argument("--profile", required=True)
+    p.set_defaults(func=profile_check)
+    p = sub.add_parser("profile-approve", help="Review and explicitly approve the local candidate profile")
+    p.add_argument("--profile", required=True)
+    p.set_defaults(func=profile_approve)
     p = sub.add_parser("discover", help="Read public employer ATS feeds; no uploads")
     p.add_argument("--sources", required=True)
     p.add_argument("--preferences", default="examples/preferences.json")
