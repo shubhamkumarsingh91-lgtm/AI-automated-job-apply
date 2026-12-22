@@ -1,4 +1,4 @@
-"""CLI orchestrator. No command submits real applications."""
+"""CLI orchestrator with opt-in single-application submission."""
 import argparse
 import json
 from pathlib import Path
@@ -124,7 +124,7 @@ def prepare(args):
         stages.append({"stage":stage,"checks":values})
         print(stage + ": " + json.dumps(values, indent=2))
     try:
-        browser_prepare(job, candidate, emit)
+        browser_prepare(job, candidate, emit, tracker=tracker, enable_submission=args.enable_submission)
     finally:
         tracker.review(job.key)
         from datetime import datetime, timezone
@@ -133,8 +133,8 @@ def prepare(args):
         stamp=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         # Use a non-personal key hash, never raw field values, profile or screenshots.
         name=digest(job.key.encode())[:12]+"-"+stamp+".json"
-        record={"job_key":job.key,"timestamp":stamp,"mode":"manual-review only",
-                "agent_submitted":False,"stages":stages}
+        record={"job_key":job.key,"timestamp":stamp,"mode":"review-gated submission" if args.enable_submission else "manual-review only",
+                "final_tracker_status":tracker.status(job.key),"stages":stages}
         path=audit/name
         path.write_text(json.dumps(record,indent=2),encoding="utf-8")
         print(f"Local audit: {path}")
@@ -186,7 +186,7 @@ def profile_approve(args):
     print("Profile approved. Any changes to autofill facts or resume reference require reapproval.")
 
 def main():
-    parser = argparse.ArgumentParser(description="Local job application assistant — no automatic submission")
+    parser = argparse.ArgumentParser(description="Local job application assistant — explicit per-job submission approval")
     sub = parser.add_subparsers(required=True)
     p = sub.add_parser("demo", help="Offline synthetic preview")
     p.add_argument("--examples", default="examples")
@@ -226,6 +226,7 @@ def main():
     p = sub.add_parser("prepare", help="Open one hosted application and correct approved fields only with local approval")
     p.add_argument("--key", required=True)
     p.add_argument("--profile", required=True)
+    p.add_argument("--enable-submission", action="store_true", help="Allow one explicitly approved final native-form submit attempt; off by default")
     p.add_argument("--audit-directory", default="data/audits")
     p.add_argument("--jobs", default="data/jobs.json")
     p.add_argument("--database", default="data/jobs.sqlite")
@@ -236,7 +237,7 @@ def main():
     p.add_argument("--jobs", default="data/jobs.json")
     p.add_argument("--preferences", default="examples/preferences.json")
     p.set_defaults(func=ai)
-    p = sub.add_parser("mark-submitted", help="Record a confirmation only after YOU submit manually")
+    p = sub.add_parser("mark-submitted", help="Record a verified confirmation after manual submission or an uncertain attempt")
     p.add_argument("--key", required=True)
     p.add_argument("--confirmation", required=True)
     p.add_argument("--database", default="data/jobs.sqlite")

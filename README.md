@@ -1,6 +1,6 @@
 # AI Job Application Agent
 
-A local-first, privacy-conscious Python assistant for healthcare, Medicaid/MMIS, EDS/EDI and business analyst roles. This is **v0.1, review-first**: it discovers jobs, scores fit, verifies auto-filled fields, and tracks attempts. It never submits an application automatically and has no live submission endpoint.
+A local-first, privacy-conscious Python assistant for healthcare, Medicaid/MMIS, EDS/EDI and business analyst roles. This is **v0.2, review-first**: it discovers jobs, scores fit, verifies auto-filled fields, and tracks submission attempts. By default it never clicks Submit. An experimental opt-in workflow permits exactly one explicitly approved submission on a supported native form; live employer integration is not yet verified.
 
 ## Quick demo (no account, no API fee, no resume needed)
 
@@ -89,12 +89,28 @@ python -m job_agent.cli prepare --key "greenhouse:company:123" --profile private
 2. Checks the destination against the original company portal. A narrow employer-specific external ATS allowlist includes UHG's linked Taleo host. Other redirects, ambiguous top-level forms, embedded forms, and custom widgets need manual review. A user still must confirm the exact job on every page.
 3. Type UPLOAD to permit sending the unchanged approved PDF. It may transmit to the employer immediately. The agent checks original SHA-256 and verifies the selected file locally when possible; it cannot establish server-side acceptance.
 4. Wait for resume parsing to finish. The agent compares visible native controls with approved profile fields and shows the before-check. Type FILL to correct known mismatches and independently inspect the page again. Indexed repeat sections such as Employment 1, Employment 2 and Education 1 are mapped conservatively; no positional guessing. Exact approved radio/select choices are supported. Unapproved answers, attestation checkboxes, unknown date precision, ambiguous repeated fields, custom controls and readonly fields stay manual.
-5. Each page is reviewed separately. You must manually advance the portal and type NEXT; the agent does not click Next or Submit. The local audit records checks, field labels, statuses and job key only (no candidate values). Depending on the portal, data may transmit before submission. The agent cannot guarantee server-side accuracy or prevent website-initiated actions. Actual portal end-to-end testing is pending.
-6. Record confirmation manually only after submission:
+5. Each page is reviewed separately. You must manually advance the portal and type NEXT; the agent does not click Next or Submit in default preparation mode. The local audit records checks, field labels, statuses and job key only (no candidate values). Depending on the portal, data may transmit before submission. The agent cannot guarantee server-side accuracy or prevent website-initiated actions. Actual portal end-to-end testing is pending.
+6. Record a verified confirmation manually after your own submission or an uncertain agent submission:
 ```bash
 python -m job_agent.cli mark-submitted --key "greenhouse:company:123" --confirmation "actual reference"
 ```
-The tracker refuses another prepare for that job key. Interrupted preparations remain review-required; review locally before resetting database state. The tracker cannot identify applications you made outside this system or overlapping job IDs across different boards.
+The tracker refuses another preparation for the same job key or a possible duplicate (matching normalized posting URL or company and requisition ID). Interrupted preparations remain review-required; do not reset or delete tracker data to bypass the duplicate check. Applications made outside the system, aliases and cross-board identifiers still require your own history check.
+
+## Submit a reviewed application (Phase 6, experimental)
+
+This workflow is built and covered by offline tests. The real browser integration and employer-specific application forms are **not yet verified**. Start with a test fixture and verify the actual portal before using this option. Never enable it on a portal that prohibits automated submission.
+
+```bash
+python -m job_agent.cli prepare --key "greenhouse:company:123" --profile private/profile.json --enable-submission
+```
+
+- Start with the existing PREPARE, UPLOAD and FILL gates. You must manually navigate pages, finish unknown questions or attestations yourself, and confirm that the portal accepted your original resume.
+- On the actual final application form, enter `SUBMISSION REVIEW`. The agent refuses known factual mismatches, ambiguous known fields, invalid required controls, ambiguous or non-native submit buttons, GET targets and cross-origin form submission targets. A portal with custom widgets, an unsupported final review page, or a different action layout needs manual handling. Native validation cannot guarantee every custom field or server rule is satisfied.
+- Review **all pages**, role eligibility, H-1B sponsorship or transfer, resume acceptance, accurate answers, and your own prior application history. Type the exact `SUBMIT <job key>` phrase only if you authorize that application. The program makes one click; it does not automatically accept legal attestations or retry.
+- SQLite commits the attempt lock **before** the click. A timeout, crash, redirect or absent receipt stays `submission attempted: confirmation unknown`. Do not try again; inspect the employer portal or confirmation email. An observed standalone success message on an allowed destination after the form disappears is recorded along with an application/reference number if detectable. This is UI evidence, not independent verification of an employer's database. A user-confirmed actual receipt can later be recorded using `mark-submitted`.
+- Check `data/dashboard.html` and the local audit. Confirmation references are private; never publish the data folder. No scheduling or unattended mass-submission feature is enabled.
+
+The simulated browser fixture `examples/submission_form.html` uses fictional data, intercepts every network request and checks the required attestation is not clicked by the agent. The GitHub Actions workflow installs Chromium and tests offline only.
 
 ## Files and architecture
 
@@ -103,7 +119,8 @@ The tracker refuses another prepare for that job key. Interrupted preparations r
 - `job_agent/matching.py`: deterministic scoring and optional AI advisory review.
 - `job_agent/browser.py`: Playwright form inspection, conservative filling, read-back verification.
 - `job_agent/validation.py`: manual review checks, no guessing.
-- `job_agent/tracker.py`: SQLite state and duplicate protection.
+- `job_agent/tracker.py`: SQLite state, cross-source duplicate checks, atomic submission lock.
+- `job_agent/submission.py`: opt-in final form validation, single click, conservative receipt detection.
 - `job_agent/dashboard.py`: local static HTML pipeline/report.
 - `tests/`: offline unit tests and a fictional application browser test.
 - `.github/workflows/tests.yml`: offline CI; no real applications or credentials.
@@ -118,4 +135,5 @@ Official public feed references: [Greenhouse Job Board API](https://docs.greenho
 - [ ] Add tested per-employer custom-widget mappings and form-specific dates after live portal validation.
 - [ ] Implement Workday, Taleo and iCIMS separately with human login/verification support.
 - [ ] Add a richer interactive dashboard and local scheduler.
-- [ ] Add permitted, explicit approval-gated submission only after real form validation, including confirmation handling and robust eligibility controls.
+- [x] Implement experimental approval-gated submission, pre-click attempt lock and confirmation handling.
+- [ ] Validate browser integration and real employer portals before operational use.

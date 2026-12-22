@@ -1,7 +1,7 @@
-"""Headed, human-gated, non-submitting application preparation.
+"""Headed, human-gated application preparation and opt-in submission.
 
 Use only on portals that permit automation. Login, CAPTCHA, custom widgets,
-attestations, section ordering and all navigation/submission remain manual.
+attestations and navigation remain manual. Final submission requires explicit opt-in and approval.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -163,7 +163,7 @@ def choose_scope(page,candidate):
         raise ValueError("No unique application form identified. Login, custom layouts, or ambiguous forms need manual review.")
     return scopes[0]
 
-def prepare(job,candidate,emit):
+def prepare(job,candidate,emit,tracker=None,enable_submission=False):
     from playwright.sync_api import sync_playwright
     entry=entry_url(job)
     candidate.approved_resume()
@@ -177,6 +177,7 @@ def prepare(job,candidate,emit):
             print("Navigate the real application manually. Complete any login/MFA/CAPTCHA manually. Never bypass restrictions.")
             if input("Type PREPARE only if the role and portal are verified: ").strip()!="PREPARE":
                 return
+            print(f"Selected: {job.company} | {job.title} | requisition {job.id}")
             uploaded=False
             page_no=0
             while page_no<12:
@@ -214,8 +215,32 @@ def prepare(job,candidate,emit):
                 emit(f"page {page_no}: final read-back",final)
                 print(summarize(final))
                 print("Review all required, unknown and unsupported questions manually. Never auto-accept attestations.")
-                print("The agent will not click Next or Submit. If you move to another application page, type NEXT.")
-                if input("Type NEXT for another page, or Enter to finish: ").strip()!="NEXT":
+                print("Review the portal manually, including resume acceptance, unknown fields and required choices.")
+                print("The agent never clicks Next or accepts certifications.")
+                if enable_submission and tracker is not None:
+                    print("SUBMISSION REVIEW is available only on the final form; it will require a separate exact-job approval.")
+                choice=input("Type NEXT after advancing manually, SUBMISSION REVIEW for the final form, or Enter to finish: ").strip()
+                if choice=="SUBMISSION REVIEW" and enable_submission and tracker is not None:
+                    from .submission import execute_submission, inspect_ready, submit_button
+                    scope=choose_scope(page,candidate)
+                    checked=inspect_ready(scope,candidate,guard)
+                    allowed=lambda url:destination_allowed(job,url)
+                    submit_button(scope,page,allowed)
+                    emit(f"page {page_no}: pre-submit read-back",checked)
+                    print(f"FINAL REVIEW: {job.company} | {job.title} | requisition {job.id}")
+                    print("Verify all prior pages, the exact posting, sponsorship/transfer compatibility, all manual answers, original resume acceptance, and that you have not already applied elsewhere.")
+                    print("Confirm the employer permits automated submission. This click may transmit your application permanently.")
+                    token=f"SUBMIT {job.key}"
+                    if input(f"Type {token} to authorize one submission attempt: ").strip()!=token:
+                        return
+                    receipt=execute_submission(page,scope,candidate,tracker,job.key,guard,allowed)
+                    if receipt:
+                        print(receipt)
+                    else:
+                        print("Submission attempt locked; confirmation unknown. Check the employer portal/email. Do not retry.")
+                    input("Review the result in the browser; press Enter to close: ")
+                    return
+                if choice!="NEXT":
                     return
             print("Page limit reached. Continue manually.")
         finally:
