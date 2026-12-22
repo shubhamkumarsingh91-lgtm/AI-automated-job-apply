@@ -89,7 +89,7 @@ class AgentTests(unittest.TestCase):
 
     def test_dashboard_escapes_untrusted_posting(self):
         markup=dashboard([{"company":"<script>evil</script>","title":"BA","status":"discovered","score":90,"decision":"match"}])
-        self.assertIn("&lt;script&gt;evil",markup)
+        self.assertIn(r"\u003cscript\u003eevil",markup)
         self.assertNotIn("<script>evil",markup)
 
 if __name__=="__main__":

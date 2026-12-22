@@ -185,6 +185,18 @@ def profile_approve(args):
             os.unlink(name)
     print("Profile approved. Any changes to autofill facts or resume reference require reapproval.")
 
+def snapshot(args):
+    from .dashboard import local_state
+    from .scheduler import Scheduler
+    path=Path(args.output)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(dashboard(state=local_state(schedule=Scheduler().snapshot())),encoding="utf-8")
+    print(f"Private interactive dashboard: {path}")
+
+def serve_dashboard(args):
+    from .server import serve
+    serve(args.port)
+
 def main():
     parser = argparse.ArgumentParser(description="Local job application assistant — explicit per-job submission approval")
     sub = parser.add_subparsers(required=True)
@@ -192,6 +204,12 @@ def main():
     p.add_argument("--examples", default="examples")
     p.add_argument("--output", default="data/demo-dashboard.html")
     p.set_defaults(func=demo)
+    p = sub.add_parser("dashboard", help="Create a portable interactive private dashboard snapshot")
+    p.add_argument("--output",default="data/dashboard.html")
+    p.set_defaults(func=snapshot)
+    p = sub.add_parser("serve-dashboard", help="Run the local interactive dashboard and optional discovery scheduler")
+    p.add_argument("--port",type=int,default=8765)
+    p.set_defaults(func=serve_dashboard)
     p = sub.add_parser("hash-resume", help="Compute PDF SHA-256 for explicit approval")
     p.add_argument("pdf")
     p.set_defaults(func=lambda a: print(digest(Path(a.pdf).read_bytes())))

@@ -1,6 +1,6 @@
 # AI Job Application Agent
 
-A local-first, privacy-conscious Python assistant for healthcare, Medicaid/MMIS, EDS/EDI and business analyst roles. This is **v0.2, review-first**: it discovers jobs, scores fit, verifies auto-filled fields, and tracks submission attempts. By default it never clicks Submit. An experimental opt-in workflow permits exactly one explicitly approved submission on a supported native form; live employer integration is not yet verified.
+A local-first, privacy-conscious Python assistant for healthcare, Medicaid/MMIS, EDS/EDI and business analyst roles. This is **v0.3, review-first**: it discovers jobs, scores fit, verifies auto-filled fields, and tracks submission attempts. By default it never clicks Submit. An experimental opt-in workflow permits exactly one explicitly approved submission on a supported native form; live employer integration is not yet verified.
 
 ## Quick demo (no account, no API fee, no resume needed)
 
@@ -112,6 +112,30 @@ python -m job_agent.cli prepare --key "greenhouse:company:123" --profile private
 
 The simulated browser fixture `examples/submission_form.html` uses fictional data, intercepts every network request and checks the required attestation is not clicked by the agent. The GitHub Actions workflow installs Chromium and tests offline only.
 
+## Interactive CareerFlow dashboard (Phase 7)
+
+Open a private, self-contained snapshot of the current local tracker:
+
+```bash
+python -m job_agent.cli dashboard
+```
+
+Open `data/dashboard.html` in a browser. Search by company or role, filter by eligibility/status, sort by match score or update date, open job details, copy the preparation command, and export the filtered queue locally. Select Verification to inspect recorded form-check audits. The snapshot includes only profile-integrity counts, not the resume or candidate answer values. Do not publish it or the exported queue.
+
+For live updates, run from the project folder:
+
+```bash
+python -m job_agent.cli serve-dashboard
+```
+
+Open **http://127.0.0.1:8765** on the same computer. The server binds exclusively to loopback and refreshes tracker data; it does not expose any submission endpoint. It must remain running for local scheduling. Do not port-forward this private server or deploy it publicly.
+
+### Optional daily read-only discovery
+
+Copy `examples/scheduler.example.json` to `private/scheduler.json`. Choose only supported companies whose terms permit automated public page reads and explicitly set `confirm_public_access_allowed` to true. Keep the configuration private. In the live dashboard, select Discovery schedule, choose the time (default 09:00 America/Chicago), enable it and save. Use Run discovery for an approved one-off scan. The scheduler records attempts before reading, bounds each company's requests, merges discovered postings into the existing queue, and never submits applications. No companies are pre-approved and scheduling is off by default. The scheduler runs only while the local server process is active; there is no background cloud deployment. If a scheduled time is missed, enabling/restarting the server later that day permits one scan for that day. Incomplete/blocked scans need manual verification. Do not run separate concurrent discovery processes against the same jobs JSON.
+
+A public, fictional dashboard preview is available in `docs/index.html` (download and open locally); the actual candidate queue must stay in ignored `data/`.
+
 ## Files and architecture
 
 - `job_agent/profile.py`: immutable resume checksum, local candidate facts, exact approved answers.
@@ -121,7 +145,9 @@ The simulated browser fixture `examples/submission_form.html` uses fictional dat
 - `job_agent/validation.py`: manual review checks, no guessing.
 - `job_agent/tracker.py`: SQLite state, cross-source duplicate checks, atomic submission lock.
 - `job_agent/submission.py`: opt-in final form validation, single click, conservative receipt detection.
-- `job_agent/dashboard.py`: local static HTML pipeline/report.
+- `job_agent/dashboard.py` and `job_agent/ui/dashboard.html`: portable interactive workspace, safe data embedding, tracker/audit views.
+- `job_agent/server.py`: private loopback dashboard API.
+- `job_agent/scheduler.py`: approved, read-only local daily discovery.
 - `tests/`: offline unit tests and a fictional application browser test.
 - `.github/workflows/tests.yml`: offline CI; no real applications or credentials.
 
@@ -134,6 +160,6 @@ Official public feed references: [Greenhouse Job Board API](https://docs.greenho
 - [x] Implement conservative native-controls mapping, indexed sections, exact-choice radio/select verification, manual navigation and file read-back checks.
 - [ ] Add tested per-employer custom-widget mappings and form-specific dates after live portal validation.
 - [ ] Implement Workday, Taleo and iCIMS separately with human login/verification support.
-- [ ] Add a richer interactive dashboard and local scheduler.
+- [x] Add interactive dashboard, job search/filtering, verification history, and opt-in local daily discovery.
 - [x] Implement experimental approval-gated submission, pre-click attempt lock and confirmation handling.
 - [ ] Validate browser integration and real employer portals before operational use.
