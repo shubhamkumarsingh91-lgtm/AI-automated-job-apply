@@ -61,7 +61,7 @@ ALIASES = {
     "phone": "phone", "phone number": "phone", "mobile phone": "phone",
     "linkedin": "linkedin", "linkedin profile": "linkedin",
     "linkedin profile url": "linkedin", "linkedin url": "linkedin",
-    "full name": "full name", "name": "full name",
+    "full name": "full name",
 }
 
 BLOCKED_LABELS = ("signature", "certify", "certification", "consent", "agree",

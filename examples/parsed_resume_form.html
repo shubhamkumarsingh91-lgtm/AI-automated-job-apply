@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Offline ATS fixture</title></head>
+<body>
+<h1>Fictional application form — test only</h1>
+<form onsubmit="event.preventDefault(); document.querySelector('#submitted').textContent='SUBMITTED';">
+<label for="resume">Resume PDF</label><input id="resume" name="resume" type="file" accept=".pdf">
+<label for="first">First name</label><input id="first" required>
+<label for="last">Last name</label><input id="last" required>
+<label for="email">Email address</label><input id="email" type="email" required>
+<fieldset><legend>Employment 1</legend>
+<label for="company1">Company name</label><input id="company1" required>
+<label for="job1">Job title</label><input id="job1">
+<label for="start1">Start date</label><input id="start1" type="month">
+</fieldset>
+<fieldset><legend>Employment 2</legend>
+<label for="company2">Company name</label><input id="company2" required>
+<label for="job2">Job title</label><input id="job2">
+</fieldset>
+<fieldset><legend>Education 1</legend>
+<label for="school">School name</label><input id="school" required>
+<label for="degree">Degree</label><select id="degree" required><option value="">Select</option><option>Bachelor's</option><option>Master's</option></select>
+</fieldset>
+<fieldset><legend>Will you require sponsorship?</legend>
+<label><input type="radio" name="sponsor" value="yes" required>Yes</label>
+<label><input type="radio" name="sponsor" value="no">No</label>
+</fieldset>
+<label for="date">Unapproved availability date</label><input type="date" id="date" required>
+<label for="attestation">I certify the information</label><input id="attestation" type="checkbox" name="attestation" required>
+<button type="submit">Submit</button>
+</form>
+<p id="submitted">NOT SUBMITTED</p>
+<p id="parse-status">Not parsed</p>
+<script>
+// Deliberately wrong, synthetic parser output. No network.
+document.querySelector('#resume').addEventListener('change',()=>{
+  document.querySelector('#first').value='Tayler';
+  document.querySelector('#last').value='Example';
+  document.querySelector('#email').value='wrong@example.invalid';
+  document.querySelector('#company1').value='Incorrect Employer';
+  document.querySelector('#company2').value='Incorrect Previous Employer';
+  document.querySelector('#school').value='Wrong University';
+  document.querySelector('#degree').value="Bachelor's";
+  document.querySelector('#parse-status').textContent='Parsed';
+});
+</script>
+</body></html>

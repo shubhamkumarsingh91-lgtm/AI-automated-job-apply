@@ -85,11 +85,11 @@ Only use automation where allowed by the employer and portal. Verify the match, 
 python -m job_agent.cli prepare --key "greenhouse:company:123" --profile private/profile.json
 ```
 
-1. Opens one supported hosted job link, waits for you to confirm the posting and actual form.
-2. Stops if the top-level form or resume field is ambiguous. It does not handle logins or separate external/embedded forms.
-3. Explicitly asks before uploading the unchanged PDF (an upload can transmit information to the employer before final submission).
-4. Waits for you to confirm resume auto-fill finished. Reads visible native controls, compares exact known fields, corrects mismatches, and reads them again. Unknown, repeated, unsupported, readonly and sensitive/attestation fields are always manual review. Employment and education fields with ambiguous or changing labels need manual attention. Custom dropdowns, multi-page applications, and server-side validation are not supported yet.
-5. No submit click or form-submit method exists. You can choose to submit yourself after reviewing. The agent cannot guarantee employer server-side accuracy or prevent a site's own automatic actions.
+1. Opens the verified official career-page or supported Greenhouse/Lever posting. You manually navigate Apply and handle login or verification. Type PREPARE only after confirming job eligibility, location, sponsorship and allowed automation.
+2. Checks the destination against the original company portal. A narrow employer-specific external ATS allowlist includes UHG's linked Taleo host. Other redirects, ambiguous top-level forms, embedded forms, and custom widgets need manual review. A user still must confirm the exact job on every page.
+3. Type UPLOAD to permit sending the unchanged approved PDF. It may transmit to the employer immediately. The agent checks original SHA-256 and verifies the selected file locally when possible; it cannot establish server-side acceptance.
+4. Wait for resume parsing to finish. The agent compares visible native controls with approved profile fields and shows the before-check. Type FILL to correct known mismatches and independently inspect the page again. Indexed repeat sections such as Employment 1, Employment 2 and Education 1 are mapped conservatively; no positional guessing. Exact approved radio/select choices are supported. Unapproved answers, attestation checkboxes, unknown date precision, ambiguous repeated fields, custom controls and readonly fields stay manual.
+5. Each page is reviewed separately. You must manually advance the portal and type NEXT; the agent does not click Next or Submit. The local audit records checks, field labels, statuses and job key only (no candidate values). Depending on the portal, data may transmit before submission. The agent cannot guarantee server-side accuracy or prevent website-initiated actions. Actual portal end-to-end testing is pending.
 6. Record confirmation manually only after submission:
 ```bash
 python -m job_agent.cli mark-submitted --key "greenhouse:company:123" --confirmation "actual reference"
@@ -113,8 +113,9 @@ Official public feed references: [Greenhouse Job Board API](https://docs.greenho
 ## Roadmap
 
 - [ ] Verify public job boards for target healthcare employers.
-- [ ] Test Greenhouse and Lever portal forms, one employer at a time.
-- [ ] Add explicit per-employer mappings for employment/education dates and multi-page verification.
+- [ ] Test Greenhouse, Lever and official employer portal forms end-to-end, one employer at a time.
+- [x] Implement conservative native-controls mapping, indexed sections, exact-choice radio/select verification, manual navigation and file read-back checks.
+- [ ] Add tested per-employer custom-widget mappings and form-specific dates after live portal validation.
 - [ ] Implement Workday, Taleo and iCIMS separately with human login/verification support.
 - [ ] Add a richer interactive dashboard and local scheduler.
 - [ ] Add permitted, explicit approval-gated submission only after real form validation, including confirmation handling and robust eligibility controls.

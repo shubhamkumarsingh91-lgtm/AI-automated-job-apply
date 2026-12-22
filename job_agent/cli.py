@@ -115,14 +115,29 @@ def prepare(args):
     tracker.add(job, row["score"], row["decision"])
     tracker.claim(job.key)
     checks = []
+    stages = []
     def emit(stage, values):
         nonlocal checks
-        checks = values
+        if stage.endswith("final read-back"):
+            # Preserve review outcomes across all manually navigated pages.
+            checks.extend(values)
+        stages.append({"stage":stage,"checks":values})
         print(stage + ": " + json.dumps(values, indent=2))
     try:
         browser_prepare(job, candidate, emit)
     finally:
         tracker.review(job.key)
+        from datetime import datetime, timezone
+        audit=Path(args.audit_directory)
+        audit.mkdir(parents=True,exist_ok=True)
+        stamp=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        # Use a non-personal key hash, never raw field values, profile or screenshots.
+        name=digest(job.key.encode())[:12]+"-"+stamp+".json"
+        record={"job_key":job.key,"timestamp":stamp,"mode":"manual-review only",
+                "agent_submitted":False,"stages":stages}
+        path=audit/name
+        path.write_text(json.dumps(record,indent=2),encoding="utf-8")
+        print(f"Local audit: {path}")
         report(args.dashboard, tracker.list(), checks)
 
 def ai(args):
@@ -211,6 +226,7 @@ def main():
     p = sub.add_parser("prepare", help="Open one hosted application and correct approved fields only with local approval")
     p.add_argument("--key", required=True)
     p.add_argument("--profile", required=True)
+    p.add_argument("--audit-directory", default="data/audits")
     p.add_argument("--jobs", default="data/jobs.json")
     p.add_argument("--database", default="data/jobs.sqlite")
     p.add_argument("--dashboard", default="data/dashboard.html")
