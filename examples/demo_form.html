@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fictional ATS application form</title></head><body>
+<h1>Fictional ATS application form – local test only</h1>
+<form onsubmit="event.preventDefault(); document.getElementById('submitted').textContent='SUBMITTED';">
+<label for="resume">Resume PDF</label><input id="resume" name="resume" type="file" accept=".pdf">
+<label for="first">First name</label><input id="first" value="Tayler" required>
+<label for="last">Last name</label><input id="last" value="Example" required>
+<label for="email">Email</label><input id="email" type="email" value="bad@example.invalid" required>
+<label for="employer">Employer 1</label><input id="employer" value="Incorrect Employer" required>
+<label for="degree">Degree 1</label><input id="degree" value="Master's" required>
+<label for="sponsor">Will you require sponsorship?</label><select id="sponsor" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+<label for="certify">I certify that the application is accurate</label><input id="certify" type="checkbox" required>
+<button type="submit">Submit application</button>
+</form><p id="submitted">NOT SUBMITTED</p></body></html>

@@ -1,0 +1,6 @@
+{
+  "roles": ["senior business analyst", "business analyst", "business systems analyst", "data analyst"],
+  "keywords": ["medicaid", "mmis", "healthcare", "payer", "provider", "claims", "edi", "eds", "sql", "uat", "business requirements", "power bi"],
+  "exclusions": ["no sponsorship", "unable to sponsor", "us citizenship required", "security clearance required"],
+  "minimum_score": 80
+}

@@ -1,0 +1,146 @@
+"""CLI orchestrator. No command submits real applications."""
+import argparse
+import json
+from pathlib import Path
+from .dashboard import dashboard
+from .discovery import discover
+from .matching import Job, match, ai_review
+from .profile import Candidate, digest
+from .tracker import Tracker
+from .validation import Field, check_fields
+
+def load(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+def report(path, rows, checks=(), demo=False):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(dashboard(rows, checks, demo), encoding="utf-8")
+    print(f"Dashboard: {path}")
+
+def demo(args):
+    root = Path(args.examples)
+    prefs = load(root / "preferences.json")
+    jobs = [Job(**j) for j in load(root / "demo_jobs.json")]
+    candidate = Candidate.load(root / "profile.example.json")
+    fields = [
+        Field("First name", "text", "Tayler", True),
+        Field("Last name", "text", "Example", True),
+        Field("Email", "email", "bad@example.invalid", True),
+        Field("Employer 1", "text", "Incorrect Employer", True),
+        Field("Degree 1", "text", "Master's", True),
+        Field("Will you require sponsorship?", "select", "", True),
+        Field("I certify that the application is accurate", "checkbox", "", True),
+    ]
+    def simulated_write(i, value):
+        fields[i].value = value
+        return fields[i].value
+    checks = check_fields(candidate, fields, simulated_write)
+    rows = []
+    for job in jobs:
+        result = match(job, prefs)
+        rows.append({"company": job.company, "title": job.title, "score": result["score"],
+                     "decision": result["decision"], "status": "review required" if result["decision"] == "review" else "demo match"})
+    report(args.output, rows, checks, True)
+    print(json.dumps({"mode":"offline simulation", "checks":checks, "submitted":0}, indent=2))
+
+def scan(args):
+    prefs, sources = load(args.preferences), load(args.sources)
+    tracker = Tracker(Path(args.database))
+    jobs = []
+    for source in sources:
+        if source["board"].startswith("REPLACE_"):
+            raise ValueError("Replace example board slugs with verified public employer board slugs")
+        try:
+            batch = discover(**source)
+        except Exception as exc:
+            print(f"Feed failed for {source.get('company', 'unknown')}: {type(exc).__name__}: {exc}")
+            continue
+        for job in batch:
+            result = match(job, prefs)
+            tracker.add(job, result["score"], result["decision"])
+            jobs.append(result)
+    # Full job descriptions remain local; no candidate data.
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
+    print(f"Discovered {len(jobs)} postings; {sum(j['decision']=='match' for j in jobs)} matched; no applications submitted.")
+    report(args.dashboard, tracker.list())
+
+def find_job(path, key):
+    matches = [item for item in load(path) if item["key"] == key]
+    if len(matches) != 1:
+        raise ValueError("Select exactly one discovered job key")
+    return Job(**matches[0]["job"]), matches[0]
+
+def prepare(args):
+    from .browser import prepare as browser_prepare
+    job, row = find_job(args.jobs, args.key)
+    candidate = Candidate.load(Path(args.profile))
+    candidate.approved_resume()
+    tracker = Tracker(Path(args.database))
+    tracker.add(job, row["score"], row["decision"])
+    tracker.claim(job.key)
+    checks = []
+    def emit(stage, values):
+        nonlocal checks
+        checks = values
+        print(stage + ": " + json.dumps(values, indent=2))
+    try:
+        browser_prepare(job, candidate, emit)
+    finally:
+        tracker.review(job.key)
+        report(args.dashboard, tracker.list(), checks)
+
+def ai(args):
+    job, _ = find_job(args.jobs, args.key)
+    print(ai_review(job, load(args.preferences)))
+
+def mark(args):
+    tracker = Tracker(Path(args.database))
+    tracker.mark_submitted(args.key, args.confirmation)
+    report(args.dashboard, tracker.list())
+
+def main():
+    parser = argparse.ArgumentParser(description="Local job application assistant — no automatic submission")
+    sub = parser.add_subparsers(required=True)
+    p = sub.add_parser("demo", help="Offline synthetic preview")
+    p.add_argument("--examples", default="examples")
+    p.add_argument("--output", default="data/demo-dashboard.html")
+    p.set_defaults(func=demo)
+    p = sub.add_parser("hash-resume", help="Compute PDF SHA-256 for explicit approval")
+    p.add_argument("pdf")
+    p.set_defaults(func=lambda a: print(digest(Path(a.pdf).read_bytes())))
+    p = sub.add_parser("discover", help="Read public employer ATS feeds; no uploads")
+    p.add_argument("--sources", required=True)
+    p.add_argument("--preferences", default="examples/preferences.json")
+    p.add_argument("--database", default="data/jobs.sqlite")
+    p.add_argument("--output", default="data/jobs.json")
+    p.add_argument("--dashboard", default="data/dashboard.html")
+    p.set_defaults(func=scan)
+    p = sub.add_parser("prepare", help="Open one hosted application and correct approved fields only with local approval")
+    p.add_argument("--key", required=True)
+    p.add_argument("--profile", required=True)
+    p.add_argument("--jobs", default="data/jobs.json")
+    p.add_argument("--database", default="data/jobs.sqlite")
+    p.add_argument("--dashboard", default="data/dashboard.html")
+    p.set_defaults(func=prepare)
+    p = sub.add_parser("ai-review", help="Opt-in: send public listing and target preferences to OpenAI for advisory review")
+    p.add_argument("--key", required=True)
+    p.add_argument("--jobs", default="data/jobs.json")
+    p.add_argument("--preferences", default="examples/preferences.json")
+    p.set_defaults(func=ai)
+    p = sub.add_parser("mark-submitted", help="Record a confirmation only after YOU submit manually")
+    p.add_argument("--key", required=True)
+    p.add_argument("--confirmation", required=True)
+    p.add_argument("--database", default="data/jobs.sqlite")
+    p.add_argument("--dashboard", default="data/dashboard.html")
+    p.set_defaults(func=mark)
+    args = parser.parse_args()
+    try:
+        args.func(args)
+    except (ValueError, OSError, KeyError, ImportError) as exc:
+        parser.exit(1, f"Stopped: {exc}\n")
+
+if __name__ == "__main__":
+    main()

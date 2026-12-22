@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-application-agent"
+version = "0.1.0"
+description = "Local-first, review-first job application assistant"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+browser = ["playwright>=1.49,<2"]
+ai = ["openai>=1.70,<3"]
+
+[project.scripts]
+job-agent = "job_agent.cli:main"
+
+[tool.setuptools]
+packages = ["job_agent"]

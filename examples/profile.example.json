@@ -1,0 +1,16 @@
+{
+  "resume_file": "resume.pdf",
+  "approved_resume_sha256": "replace-with-sha256-of-your-unmodified-pdf",
+  "fields": {
+    "first name": "Taylor",
+    "last name": "Example",
+    "email": "taylor@example.invalid",
+    "phone": "555-0100",
+    "employer 1": "Example Health",
+    "job title 1": "Business Analyst",
+    "start date 1": "2024-08",
+    "university 1": "Example University",
+    "degree 1": "Master's"
+  },
+  "answers": {}
+}
